@@ -295,3 +295,70 @@ td select {
     width: 100%;
   }
 }
+
+.small-button {
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 10;
+}
+
+.ticket-modal {
+  width: 100%;
+  max-width: 520px;
+  background: white;
+  border-radius: 14px;
+  padding: 26px;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
+}
+
+.ticket-modal h3 {
+  margin-top: 24px;
+}
+
+.ticket-modal p {
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.close-button {
+  background: #e2e8f0;
+  color: #1e293b;
+  padding: 8px 12px;
+}
+
+.detail-row {
+  padding: 12px 0;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 14px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.danger-button {
+  background: #dc2626;
+}
+
+.danger-button:hover {
+  background: #b91c1c;
+}
+
+@media (max-width: 650px) {
+  .ticket-modal {
+    padding: 18px;
+  }
+}

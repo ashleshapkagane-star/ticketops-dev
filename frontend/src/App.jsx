@@ -9,11 +9,11 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-
   const [showForm, setShowForm] = useState(false);
+  const [selectedTicket, setSelectedTicket] = useState(null);
+
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
@@ -21,13 +21,8 @@ function App() {
   async function fetchTickets() {
     try {
       const response = await fetch(`${API_URL}/tickets`);
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch tickets");
-      }
-
-      const data = await response.json();
-      setTickets(data);
+      if (!response.ok) throw new Error("Failed to fetch tickets");
+      setTickets(await response.json());
       setError("");
     } catch (err) {
       setError(err.message);
@@ -52,9 +47,7 @@ function App() {
         body: JSON.stringify({ title, description }),
       });
 
-      if (!response.ok) {
-        throw new Error("Could not create ticket");
-      }
+      if (!response.ok) throw new Error("Could not create ticket");
 
       setTitle("");
       setDescription("");
@@ -80,10 +73,26 @@ function App() {
         }
       );
 
-      if (!response.ok) {
-        throw new Error(`Failed to update ticket ${field}`);
-      }
+      if (!response.ok) throw new Error(`Failed to update ${field}`);
+      await fetchTickets();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
 
+  async function deleteTicket(ticketId) {
+    if (!window.confirm(`Delete ticket #${ticketId}? This cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_URL}/tickets/${ticketId}`, {
+        method: "DELETE",
+      });
+
+      if (!response.ok) throw new Error("Could not delete ticket");
+
+      setSelectedTicket(null);
       await fetchTickets();
     } catch (err) {
       setError(err.message);
@@ -92,33 +101,19 @@ function App() {
 
   const stats = [
     { label: "Total Tickets", value: tickets.length },
-    {
-      label: "Open Tickets",
-      value: tickets.filter((t) => t.status === "open").length,
-    },
-    {
-      label: "In Progress",
-      value: tickets.filter((t) => t.status === "in_progress").length,
-    },
-    {
-      label: "Resolved",
-      value: tickets.filter((t) => t.status === "resolved").length,
-    },
+    { label: "Open Tickets", value: tickets.filter(t => t.status === "open").length },
+    { label: "In Progress", value: tickets.filter(t => t.status === "in_progress").length },
+    { label: "Resolved", value: tickets.filter(t => t.status === "resolved").length },
   ];
 
   const filteredTickets = useMemo(() => {
-    return tickets.filter((ticket) => {
-      const matchesSearch =
-        ticket.title.toLowerCase().includes(search.toLowerCase()) ||
-        ticket.description.toLowerCase().includes(search.toLowerCase());
-
-      const matchesStatus =
-        statusFilter === "all" || ticket.status === statusFilter;
-
-      const matchesPriority =
-        priorityFilter === "all" || ticket.priority === priorityFilter;
-
-      return matchesSearch && matchesStatus && matchesPriority;
+    return tickets.filter(ticket => {
+      const text = `${ticket.title} ${ticket.description}`.toLowerCase();
+      return (
+        text.includes(search.toLowerCase()) &&
+        (statusFilter === "all" || ticket.status === statusFilter) &&
+        (priorityFilter === "all" || ticket.priority === priorityFilter)
+      );
     });
   }, [tickets, search, statusFilter, priorityFilter]);
 
@@ -128,7 +123,6 @@ function App() {
         <h2>🎫 TicketOps</h2>
         <p className="active">Dashboard</p>
         <p>All Tickets</p>
-        <p>IT Service Management</p>
         <div className="sidebar-footer">Helpdesk Portal</div>
       </aside>
 
@@ -138,11 +132,7 @@ function App() {
             <h1>Dashboard</h1>
             <p>IT Service Management Overview</p>
           </div>
-
-          <button
-            className="primary-button"
-            onClick={() => setShowForm(!showForm)}
-          >
+          <button className="primary-button" onClick={() => setShowForm(!showForm)}>
             {showForm ? "Cancel" : "+ Create Ticket"}
           </button>
         </header>
@@ -152,23 +142,15 @@ function App() {
         {showForm && (
           <section className="ticket-section">
             <h2>Create New Ticket</h2>
-
             <form onSubmit={createTicket} className="ticket-form">
               <label>Ticket Title</label>
-              <input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. VPN not working"
-                required
-              />
+              <input value={title} onChange={e => setTitle(e.target.value)}
+                placeholder="e.g. VPN not working" required />
 
               <label>Description</label>
-              <textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe the issue..."
-                required
-              />
+              <textarea value={description}
+                onChange={e => setDescription(e.target.value)}
+                placeholder="Describe the issue..." required />
 
               <button type="submit" disabled={saving}>
                 {saving ? "Creating..." : "Submit Ticket"}
@@ -178,7 +160,7 @@ function App() {
         )}
 
         <section className="stats">
-          {stats.map((stat) => (
+          {stats.map(stat => (
             <div className="stat-card" key={stat.label}>
               <p>{stat.label}</p>
               <h2>{stat.value}</h2>
@@ -198,17 +180,10 @@ function App() {
           </div>
 
           <div className="filters">
-            <input
-              type="text"
-              placeholder="Search title or description..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            <input placeholder="Search tickets..." value={search}
+              onChange={e => setSearch(e.target.value)} />
 
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
+            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
               <option value="all">All Statuses</option>
               <option value="open">Open</option>
               <option value="in_progress">In Progress</option>
@@ -216,10 +191,7 @@ function App() {
               <option value="closed">Closed</option>
             </select>
 
-            <select
-              value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
-            >
+            <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)}>
               <option value="all">All Priorities</option>
               <option value="P1">P1</option>
               <option value="P2">P2</option>
@@ -228,70 +200,59 @@ function App() {
             </select>
           </div>
 
-          {loading ? (
-            <p>Loading tickets...</p>
-          ) : (
+          {loading ? <p>Loading tickets...</p> : (
             <div className="table-wrapper">
               <table>
                 <thead>
                   <tr>
                     <th>ID</th>
-                    <th>Title</th>
+                    <th>Ticket</th>
                     <th>Category</th>
                     <th>Priority</th>
                     <th>Status</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
-
                 <tbody>
-                  {filteredTickets.map((ticket) => (
+                  {filteredTickets.map(ticket => (
                     <tr key={ticket.id}>
                       <td>#{ticket.id}</td>
                       <td>
                         <strong>{ticket.title}</strong>
-                        <small className="ticket-description">
-                          {ticket.description}
-                        </small>
+                        <small className="ticket-description">{ticket.description}</small>
                       </td>
                       <td>{ticket.category}</td>
-
                       <td>
-                        <select
-                          className={`priority-select ${ticket.priority.toLowerCase()}`}
+                        <select className={`priority-select ${ticket.priority.toLowerCase()}`}
                           value={ticket.priority}
-                          onChange={(e) =>
-                            updateTicket(ticket.id, "priority", e.target.value)
-                          }
-                        >
+                          onChange={e => updateTicket(ticket.id, "priority", e.target.value)}>
                           <option value="P1">P1 - Critical</option>
                           <option value="P2">P2 - High</option>
                           <option value="P3">P3 - Medium</option>
                           <option value="P4">P4 - Low</option>
                         </select>
                       </td>
-
                       <td>
-                        <select
-                          className="status-select"
-                          value={ticket.status}
-                          onChange={(e) =>
-                            updateTicket(ticket.id, "status", e.target.value)
-                          }
-                        >
+                        <select className="status-select" value={ticket.status}
+                          onChange={e => updateTicket(ticket.id, "status", e.target.value)}>
                           <option value="open">Open</option>
                           <option value="in_progress">In Progress</option>
                           <option value="resolved">Resolved</option>
                           <option value="closed">Closed</option>
                         </select>
                       </td>
+                      <td>
+                        <button className="small-button"
+                          onClick={() => setSelectedTicket(ticket)}>
+                          Details
+                        </button>
+                      </td>
                     </tr>
                   ))}
 
                   {filteredTickets.length === 0 && (
                     <tr>
-                      <td colSpan="5" className="empty-state">
-                        No tickets found.
-                      </td>
+                      <td colSpan="6" className="empty-state">No tickets found.</td>
                     </tr>
                   )}
                 </tbody>
@@ -299,6 +260,31 @@ function App() {
             </div>
           )}
         </section>
+
+        {selectedTicket && (
+          <div className="modal-backdrop" onClick={() => setSelectedTicket(null)}>
+            <section className="ticket-modal" onClick={e => e.stopPropagation()}>
+              <div className="section-header">
+                <h2>Ticket #{selectedTicket.id}</h2>
+                <button className="close-button" onClick={() => setSelectedTicket(null)}>
+                  ✕
+                </button>
+              </div>
+              <h3>{selectedTicket.title}</h3>
+              <p>{selectedTicket.description}</p>
+              <div className="detail-row"><strong>Category:</strong> {selectedTicket.category}</div>
+              <div className="detail-row"><strong>Priority:</strong> {selectedTicket.priority}</div>
+              <div className="detail-row"><strong>Status:</strong> {selectedTicket.status}</div>
+              <div className="modal-actions">
+                <button className="danger-button"
+                  onClick={() => deleteTicket(selectedTicket.id)}>
+                  Delete Ticket
+                </button>
+                <button onClick={() => setSelectedTicket(null)}>Close</button>
+              </div>
+            </section>
+          </div>
+        )}
       </main>
     </div>
   );

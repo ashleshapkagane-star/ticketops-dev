@@ -1,3 +1,4 @@
+
 name: TicketOps CI
 
 on:
@@ -18,20 +19,38 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Backend validation
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Install dependencies
+      - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r app/requirements.txt
 
-      - name: Run tests
+      - name: Run backend tests
         working-directory: app
         run: python -m pytest -v
 
+      # Frontend validation
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      # Docker image publishing
       - name: Log in to GitHub Container Registry
         if: github.event_name == 'push'
         uses: docker/login-action@v3
